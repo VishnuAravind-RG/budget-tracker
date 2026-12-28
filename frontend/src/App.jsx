@@ -118,8 +118,10 @@ export default function App() {
         // on every open until the refresh landed — raising an alarm about a
         // problem that may have been fixed days ago.
       })
+      return true
     } catch (err) {
       if (err.status !== 401) setError(err.message)
+      return false
     } finally {
       clearTimeout(slowTimer)
       setWakingUp(false)
@@ -249,7 +251,6 @@ export default function App() {
 
   async function saveBudget(category, limit) {
     await api.setBudget(category, limit)
-    await refresh()
   }
 
   async function snoozeLending(person) {
