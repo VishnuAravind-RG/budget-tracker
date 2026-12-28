@@ -366,3 +366,19 @@ never expires is not undoable.
 
 Sources for the MacroDroid syntax: [Magic text — MacroDroid Wiki](https://macrodroidforum.com/wiki/index.php/Magic_text),
 [Trigger: SMS Received — MacroDroid Wiki](https://wiki.macrodroid.com/wiki/index.php/Trigger:_SMS_Received)
+
+## Check category headroom offline
+
+Use Node 22+ from the repository root. No API, token, browser or npm install is required for this example.
+
+```sh
+cd frontend/src
+node --test budgetPlan.test.js
+node --input-type=module -e "import {budgetPlan} from './budgetPlan.js'; const p=budgetPlan(['Books','Meals'],[],{Books:'0.10',Meals:'0.20'},{Books:0.11,Meals:0.18}); console.log(p.total,p.over,p.rows.map(r=>r.remaining))"
+```
+
+Expected output is `0.3 1 [ -1, 2 ]`. The combined limit is ₹0.30. Books is one paise over and Meals has two paise left. The calculation uses the selected month's category spending and integer paise for the editor totals.
+
+In **Budgets**, edit a limit to preview the remaining amount before saving. Blank or zero stops tracking. Use plain decimal amounts with at most two fractional digits. Invalid entries block the entire save. Edited fields survive a background refresh while the panel is mounted.
+
+Saving writes changed categories sequentially, then requests one dashboard refresh. Writes are independent. If one fails, check the indicated category and retry while the editor is open. After a successful refresh only outstanding differences are sent again. Leaving the screen discards local edits.
