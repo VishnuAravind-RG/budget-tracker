@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { budgetPlan, savePlan } from './budgetPlan.js'
+import { budgetPlan, moveLimit, savePlan } from './budgetPlan.js'
 
 const categories = ['Books', 'Meals', 'Travel']
 const limits = [{ category: 'Books', monthly_limit: 12 }]
@@ -49,4 +49,41 @@ test('partial failure reconciles before retry', async () => {
 
 test('stale data cannot report successful confirmation', async () => {
   await assert.rejects(savePlan(demo, async () => {}, async () => false), /reload/)
+})
+
+
+test('move unspent paise, retain other edits and persist both sides', async () => {
+  const draft = { Travel: '3.05' }
+  const spent = { Books: 11.9 }
+  const before = budgetPlan(categories, limits, draft, spent)
+  const patch = moveLimit(before, 'Books', 'Meals', '.10')
+  assert.deepEqual(patch, { Books: '11.90', Meals: '0.10' })
+  const after = budgetPlan(categories, limits, { ...draft, ...patch }, spent)
+  assert.equal(after.total, before.total)
+  assert.equal(after.rows[0].remaining, 0)
+  const writes = []
+  await savePlan(after, async (...args) => writes.push(args), async () => true)
+  assert.deepEqual(writes, [['Books', 11.9], ['Meals', 0.1], ['Travel', 3.05]])
+})
+
+test('repeated moves use draft limits and allow a zero source', () => {
+  const first = moveLimit(budgetPlan(categories, limits, {}, {}), 'Books', 'Meals', '12')
+  assert.deepEqual(first, { Books: '0.00', Meals: '12.00' })
+  const next = budgetPlan(categories, limits, first, {})
+  assert.deepEqual(moveLimit(next, 'Meals', 'Books', '0.01'), { Meals: '11.99', Books: '0.01' })
+})
+
+test('reject overspending, invalid categories, malformed amounts and unsafe drafts', () => {
+  const plan = budgetPlan(categories, limits, {}, { Books: 11.99 })
+  for (const amount of ['0', '0.02', '-5', '.001', '1e2', '']) {
+    assert.throws(() => moveLimit(plan, 'Books', 'Meals', amount))
+  }
+  for (const target of ['Books', 'Unknown']) {
+    assert.throws(() => moveLimit(plan, 'Books', target, '.01'), /different/)
+  }
+  assert.throws(() => moveLimit(plan, 'Travel', 'Books', '.01'), /unspent/)
+  const full = budgetPlan(categories, limits, { Meals: '1000000000000' }, {})
+  assert.throws(() => moveLimit(full, 'Books', 'Meals', '.01'), /maximum/)
+  const bad = budgetPlan(categories, limits, { Meals: 'oops' }, {})
+  assert.throws(() => moveLimit(bad, 'Books', 'Meals', '.01'), /Correct/)
 })

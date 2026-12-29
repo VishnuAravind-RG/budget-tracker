@@ -395,6 +395,7 @@ export default function App() {
             categories={categories}
             limits={limits}
             spentByCategory={spentByCategory}
+            spendingReady={Array.isArray(summary?.categories)}
             onSave={saveBudget}
             onRefresh={refresh}
             onSignOut={() => {

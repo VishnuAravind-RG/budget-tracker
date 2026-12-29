@@ -45,3 +45,23 @@ export async function savePlan(plan, write, refresh) {
     if (await refresh() === false) throw new Error('Could not reload limits. Check your connection and retry.')
   }
 }
+
+
+// Stage both limits together. The caller retains edits for unrelated categories.
+export function moveLimit(plan, from, to, raw) {
+  if (!plan.valid) throw new Error('Correct the limits before moving money.')
+  const source = plan.rows.find(row => row.category === from)
+  const target = plan.rows.find(row => row.category === to)
+  if (!source || !target || from === to) throw new Error('Choose two different categories.')
+  const amount = paise(raw)
+  if (!amount) throw new Error('Enter a positive amount with up to two decimals.')
+  const available = source.remaining
+  const balance = paise(source.value) - amount
+  if (!Number.isSafeInteger(available) || available < amount || balance < 0) {
+    throw new Error('Move only the unspent part of an existing limit.')
+  }
+  const revised = paise(target.value) + amount
+  if (revised > 1e14) throw new Error('Destination exceeds the maximum limit.')
+  const decimal = cents => (cents / 100).toFixed(2)
+  return { [from]: decimal(balance), [to]: decimal(revised) }
+}

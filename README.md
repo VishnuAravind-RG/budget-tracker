@@ -382,3 +382,20 @@ Expected output is `0.3 1 [ -1, 2 ]`. The combined limit is ₹0.30. Books is on
 In **Budgets**, edit a limit to preview the remaining amount before saving. Blank or zero stops tracking. Use plain decimal amounts with at most two fractional digits. Invalid entries block the entire save. Edited fields survive a background refresh while the panel is mounted.
 
 Saving writes changed categories sequentially, then requests one dashboard refresh. Writes are independent. If one fails, check the indicated category and retry while the editor is open. After a successful refresh only outstanding differences are sent again. Leaving the screen discards local edits.
+
+
+### Move an unspent limit
+
+In **Budgets**, set Books to ₹12 and leave Meals blank. With ₹11.90 already spent on Books, choose Books as the source, Meals as the destination and enter 0.10. **Preview move** stages ₹11.90 and ₹0.10. The combined limit stays ₹12. Moving ₹0.11 instead would exceed the available amount. Use any two existing categories in the app.
+
+The preview uses current edits and the displayed spending snapshot. A zero source limit disables tracking. **Save budgets** uses the existing independent category writes. A connection failure can leave one side saved. Review both fields after refresh and retry the outstanding edits before leaving the page. This changes limits only and creates no payment or transaction.
+
+Run this synthetic example from the repository root with Node 22+.
+
+```sh
+cd frontend/src
+node --test budgetPlan.test.js
+node --input-type=module -e "import {budgetPlan,moveLimit} from './budgetPlan.js'; const plan=budgetPlan(['Books','Meals'],[],{Books:'12'},{Books:11.90}); console.log(JSON.stringify(moveLimit(plan,'Books','Meals','0.10')))"
+```
+
+Expected output from the example is `{"Books":"11.90","Meals":"0.10"}`.
